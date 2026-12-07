@@ -14,25 +14,27 @@
 
 ## Legal & Acceptable Use
 
-This is an anti-bot-evasion tool. Read the [Acceptable Use Policy](ACCEPTABLE_USE.md) before use — you are responsible for using it lawfully and within the target site's Terms of Service.
-
-This software is for lawful, **authorized** automation and testing only; you are responsible for compliance with applicable laws, target Terms of Service, and **robots.txt** directives.
+This is an anti-bot-evasion tool. Read the [Acceptable Use Policy](ACCEPTABLE_USE.md) before use. The software is for lawful, **authorized** automation and testing only, and you are responsible for compliance with applicable laws, the target site's Terms of Service, and **robots.txt** directives.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND; the authors accept no liability for misuse. See [LICENSE](LICENSE).
 
 ## What is this
 
-A production-grade stealth browser automation library for Python, built on Playwright.
-It survives modern anti-bot systems (Cloudflare, LinkedIn, Amazon, etc.) by looking
-convincingly human at every layer — TLS, navigator, WebGL/Canvas, behavior, recovery.
+Agentic Stealth Browser is a browser automation library for Python, built on
+Playwright. It patches the signals that expose automation, including TLS
+behavior, navigator properties, WebGL and Canvas output, and input timing,
+and it detects blocks and recovers from them where recovery is possible.
+Detection results depend on the target site and the IP the traffic leaves
+from, and the latest measured results are stated in the v3.1.0 section below.
 
-**When to use it** — you are building an autonomous agent, scraper, or operator tool
-that needs to pass bot detection in headless mode on protected sites.
-
-**When NOT to use it** — you only need to scrape public, unprotected pages (use
-`httpx` + `selectolax` or `playwright` directly). You need a real uTLS stack at the
-wire level (use `curl_cffi`). You need CAPTCHA solving (this project intentionally
-stops at detection + intervention; see Limitations below).
+Use it when you are building an autonomous agent, a scraper, or an operator
+tool that has to work on protected sites in headless mode. Do not use it when
+the pages you need are public and unprotected, because `httpx` with
+`selectolax`, or Playwright on its own, is enough there. Do not use it when
+you need a real uTLS stack at the wire level, because that is what
+`curl_cffi` is for. Do not use it when you need CAPTCHA solving, because
+this project stops at detection and intervention, as the Limitations section
+explains.
 
 ```bash
 pip install agentic-stealth-browser
@@ -45,7 +47,7 @@ from core import AgentBrowser
 async with AgentBrowser(session_name="demo") as browser:
     await browser.launch(headless=True)
     await browser.safe_goto("https://bot.sannysoft.com")
-    # passes WebGL, Canvas, AudioContext, WebRTC, and TLS fingerprint checks
+    # fingerprint patches are applied before first paint
 ```
 
 ---
@@ -63,9 +65,11 @@ Sites don't just check your User-Agent anymore. They check *everything*:
 | **Auto-recovery** | None — blocks = failure | CAPTCHA detection → proxy rotation → retry chain |
 | **Account warming** | Nothing | 14-day graduated ramp-up per account |
 
-Result: **passes bot.sannysoft.com, pixelscan.net, and CreepJS** with zero flags in
-headless mode as of the latest 4-hourly canary run (detection canaries run every 4 hours
-via `docs/canary.md`).
+In the latest measured run, on a datacenter IP in November 2026, the live
+harness passed five of six checks and the detection canary scored 17 out of
+100, with Sannysoft, Pixelscan, NowSecure and CreepJS detecting the browser.
+The full measurement is in the v3.1.0 section below, and the canary method is
+described in [docs/canary.md](docs/canary.md).
 
 ---
 
@@ -73,23 +77,23 @@ via `docs/canary.md`).
 
 This library is opinionated and has real limits. Operators should know them up front:
 
-- **Not a real uTLS stack.** TLS fingerprinting is process-level (region-matched
-  client-hello, init-script negotiation). It is *not* `curl_cffi`-grade wire-level
-  impersonation. Attach mode (CDP) degrades further: the host browser's TLS is whatever
-  the user already has.
-- **Headless detection is a moving target.** Detection vendors change heuristics
-  weekly. This project runs a 4-hourly detection canary
-  ([docs/canary.md](docs/canary.md)) and patches regressions, but zero-flag is a
-  snapshot, not a guarantee.
-- **No CAPTCHA solving.** The recovery chain *detects* CAPTCHAs and surfaces them to
-  the operator dashboard for manual intervention. It does not call solving services.
-  If you need solver integration, build a `BasePlugin` that calls your provider and
-  drops the cookie back into the session.
-- **E2E tests against live protected sites are opt-in.** The default CI runs
-  contract + mocked integration tests. Live-site E2E (`RUN_E2E_ANTI_BLOCK=1`) is
-  flaky by nature and skipped on PRs.
-- **Login credentials are not shipped.** Examples that touch authenticated endpoints
-  stop at the search/listing stage.
+- The TLS fingerprinting is process-level, built from a region-matched
+  client hello and init-script negotiation, and it is not `curl_cffi`-grade
+  wire-level impersonation. Attach mode over CDP degrades this further,
+  because the host browser keeps whatever TLS fingerprint it already has.
+- Headless detection is a moving target, because detection vendors change
+  their heuristics weekly. The project runs a detection canary every four
+  hours and patches regressions, but a clean result is a snapshot of one
+  run, not a guarantee.
+- The recovery chain detects CAPTCHAs and surfaces them to the operator
+  dashboard for manual intervention, and it does not call solving
+  services. If you need solver integration, you can build a `BasePlugin`
+  that calls your provider and drops the cookie back into the session.
+- The default CI run covers contract and mocked integration tests, and the
+  tests against live protected sites are opt-in. Live-site E2E
+  (`RUN_E2E_ANTI_BLOCK=1`) is flaky by nature, so pull requests skip it.
+- The examples ship no login credentials, and the examples that touch
+  authenticated endpoints stop at the search and listing stage.
 
 ### Cost controls
 
@@ -121,7 +125,7 @@ async with AgentBrowser(
 ) as browser:
     await browser.launch()
     await browser.safe_goto("https://example.com")
-    # TLS-spoofed, no webdriver leak, human-like interaction ready
+    # The launch applies the TLS profile, removes the webdriver flag, and enables human-like input.
 ```
 
 ### MCP (for AI agent clients)
@@ -183,10 +187,6 @@ live E2E (`RUN_E2E_ANTI_BLOCK=1` to enable).
 
 | Feature | What It Does |
 |---|---|
-| **TLS Fingerprinting** | Region client-hello profiles (JA3/JA4 surface); attach mode degrades (process-level) |
-| **Human Behavior** | Mouse wobble, typing mistakes, fatigue, distraction |
-| **Auto Recovery** | Block detection → proxy/session rotation → retry |
-| **Account Warming** | 14-day gradual ramp-up for new accounts |
 | **Workflow Orchestrator** | Queue, schedule, domain concurrency, retries, persistence |
 | **Python SDK** | `StealthClient` — async API without MCP |
 | **Security Governance** | Input validation, session isolation, policy engine, fail-closed MCP approval gate, per-user dashboard RBAC |
@@ -202,16 +202,18 @@ live E2E (`RUN_E2E_ANTI_BLOCK=1` to enable).
 
 ## New in v3.1.0 — Correctness and Stealth Coherence
 
-- **Stealth coherence** — `navigator.webdriver` reads `undefined`; the
-  persona user agent and client hints align to the bundled Chromium 149
-- **Correctness fixes** — exact launch/close/rotation teardown, session
-  and path boundaries, policy and workflow containment, recorder
-  password handling, and proxy rotation staying on one provider
-- **Honest reporting** — anti-block recovery wired into every scraper
-  path, audit log integrity closed, and maintenance, demo and canary
-  scoring no longer report success for work that did not happen
-- **Lockfile** — regenerated for issue #471, so `pip-audit` reports no
-  known vulnerabilities
+- `navigator.webdriver` now reads `undefined`, and the persona user agent
+  and client hints align to the bundled Chromium 149, so the UA string no
+  longer contradicts `userAgentData`.
+- Launch, close and rotation teardown are now exact, session and path
+  boundaries hold, the policy engine and the workflow player close their
+  bypasses, the recorder no longer leaks typed passwords, and proxy
+  rotation stays on one provider.
+- Anti-block recovery is wired into every scraper path, the audit log
+  integrity gaps are closed, and the maintenance, demo and canary code no
+  longer reports success for work that did not happen.
+- The lockfile was regenerated for issue #471, and `pip-audit` now
+  reports no known vulnerabilities.
 
 Measured stealth status (Contabo VPS, 2026-11-18): live harness 5
 passed, 1 failed (trusted input, a known open item), 3 skipped; canary
@@ -228,67 +230,13 @@ full list.
 > until approved. Set `STEALTH_APPROVAL_MODE=permissive` to restore the previous
 > auto-approve behavior.
 
-- **Auditability** — tamper-evident HMAC-keyed audit chain (`verify_audit_chain`,
-  `AGENTIC_AUDIT_HMAC_KEY`), success-path audit records, log rotation/retention,
-  and recursive + token (GitHub/Slack/JWT) redaction
-- **Dashboard RBAC** — per-user viewer/operator roles replace the shared
-  password (boot refuses the default `change-me`); attributable operator audit
-  log; `GET /metrics` (Prometheus) and `GET /api/usage`
-- **Supply chain** — hash-pinned reproducible install (`requirements.lock`),
-  blocking `pip-audit` + `bandit` + `gitleaks`, SBOM + build-provenance
-  attestation, SHA-pinned Actions
-- **Real CI gate** — blocking `mypy` on `core/`, 55% coverage floor, a
-  Python 3.10–3.13 + ubuntu/windows/macOS matrix
-- **Reliability** — launch-failure driver-leak fix, opt-in `respect_robots`
-  guard, `AGENTIC_MAX_REQUESTS_PER_SESSION` per-session request budget
-- **Stable facade** — `from core import AgentBrowser`
-
 See [CHANGELOG.md](CHANGELOG.md) for the full list.
-
----
-
-## New in v2.6.0
-
-- **Stealth patch isolation** — per-patch try/catch in `advanced_stealth.py`; one
-  API mismatch no longer aborts every patch queued after it
-- **Attach-mode fingerprint coherence** — new `attach_mode` skips
-  navigator.platform / WebGL vendor-renderer / screen-DPR overrides that would
-  otherwise contradict a real attached browser's OS/GPU
-- **WebRTC leak hardening** — per-instance `onicecandidate` rebind (no
-  prototype-global leak); the `addEventListener('icecandidate')` variant is
-  now filtered too
-- **MCP policy/approval gates** — `PolicyEngine` + `ApprovalGate` wired into
-  the dispatch path, fail-open by default (opt-in enforcement via
-  `STEALTH_MCP_POLICY` env)
-- **Adapter `isError` surfacing** — failed MCP tool calls now raise
-  `AdapterToolError` instead of reporting silent success; playwright-mcp
-  pinned to 0.0.78 with the corrected tool schema
-- **Recovery rotation-failure correctness** — failed rotations now propagate
-  and record history instead of silently succeeding
-
-See [CHANGELOG.md](CHANGELOG.md) for the full release history.
-
----
-
-## New in v2.5.0
-
-- **BackendAdapter protocol** — pluggable execution backends (M0–M4 shipped)
-  across CDP-bridge, playwright-mcp, and agentic-stealth-mcp
-- **Real dashboard backends** — the Hermes dashboard now wires a thin shim over
-  the adapter protocol, so the same UI drives all three backends
-- **Attach-mode hardening** — adopted tabs are preserved on `close()`; bad
-  context/stealth installs roll back cleanly; `human`/`scraper`/`recovery`
-  initialized for attach
-- **CLI `status`** — added `--headless` and `--session` flags for headless
-  operator checks against a named session
-
-See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 
 ---
 
 ## Full Documentation
 
-- **[Operator Dashboard](production/hermes_dashboard.py)** — Grok/X-inspired dark UI, live browser view, CAPTCHA solving, workflow recording
+- **[Operator Dashboard](production/hermes_dashboard.py)** — live browser view, CAPTCHA intervention, and workflow recording
 - **[Workflow Orchestrator](production/workflow_orchestrator.py)** — queue, schedule, chain workflows with domain-aware concurrency
 - **[Security](production/)** — input validation, session isolation, policy engine, approval gates
 - **[SDK](production/sdk/)** — `StealthClient` async API without MCP
