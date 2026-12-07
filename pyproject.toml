@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentic-stealth-browser"
-version = "3.1.0"
+version = "3.1.1"
 description = "Browser automation for autonomous agents, built on Playwright, with fingerprint patching, human-like input, and block detection with recovery."
 readme = "README.md"
 license = "MIT"

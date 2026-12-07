@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.1] — Documentation Correction (2026-12-07)
+
+### Fixed
+
+- **README detection claims:** the README stated that the library
+  survives modern anti-bot systems and passes Sannysoft, Pixelscan and
+  CreepJS with zero flags. The measured run of 2026-11-18 recorded a
+  canary score of 17/100 from a datacenter IP, with those services
+  detecting the browser, and the README and the package description now
+  state the measured results instead (#501).
+- **README copy:** the v3.1.0 and Limitations sections are rewritten in
+  full sentences, the duplicated legal paragraph and the feature rows
+  repeated from the comparison table are removed, and the v2.5.0 and
+  v2.6.0 sections are dropped in favour of this changelog (#501).
+
+## [3.1.0] — Correctness and Stealth Coherence (2026-12-07)
+
+A correctness pass over the code merged since v3.0.0, plus two features:
+dashboard control-mode enforcement and live teach recording. No breaking
+changes. Themes below are taken from the commit subjects in
+`git log v3.0.0..master`.
+
 ### Added
 
 - **Dashboard control-mode enforcement (#446, slice A1):** a `ControlGate`
@@ -30,12 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   teach capture on the current page, and the synthetic navigate-and-wait
   output remains only as a labelled `fallback` when no live capture is
   available.
-
-## [3.1.0] — Correctness and Stealth Coherence (2026-11-19)
-
-A correctness pass over the code merged since v3.0.0. No new features and
-no breaking changes. Themes below are taken from the commit subjects in
-`git log v3.0.0..master`.
 
 ### Fixed
 
